@@ -292,6 +292,7 @@ def main() -> None:
                 RateLimitMiddleware,
                 max_requests=config.RATE_LIMIT_REQUESTS,
                 window_seconds=config.RATE_LIMIT_WINDOW_SECONDS,
+                trust_proxy=config.TRUST_PROXY,
             )
         ]
         mcp.run(
