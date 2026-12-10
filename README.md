@@ -91,7 +91,9 @@ uv run recall-radar-server
 ```
 
 Or deploy the included `Dockerfile` to GCP Cloud Run and point a Cloud Scheduler job
-at the pipeline to keep the dataset fresh.
+at the pipeline to keep the dataset fresh. On Cloud Run, set
+`RECALL_RADAR_TRUST_PROXY=1` so the per-IP rate limit sees the real client IP
+appended by Cloud Run's frontend; leave it unset anywhere clients connect directly.
 
 ## MCP tools
 
@@ -161,6 +163,7 @@ All via environment variables (see `.env.example`):
 | `RECALL_RADAR_DATA_URL` | *(empty)* | URL to self-refresh the dataset from (hosted) |
 | `RECALL_RADAR_RATE_LIMIT_REQUESTS` | `60` | Per-IP requests per window (hosted) |
 | `RECALL_RADAR_RATE_LIMIT_WINDOW` | `60` | Rate-limit window in seconds (hosted) |
+| `RECALL_RADAR_TRUST_PROXY` | *(off)* | Key the rate limit on the proxy-appended `X-Forwarded-For` address instead of the socket peer. Set to `1` only behind a proxy that appends the client IP (e.g. Cloud Run) |
 
 ## Security & cost posture
 

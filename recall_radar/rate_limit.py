@@ -7,10 +7,12 @@ endpoint: a flood gets 429'd before it can rack up Cloud Run compute. The
 Tavily enrichment path is never reachable from here anyway — it only runs
 inside the nightly workflow.
 
-Client IP resolution: Cloud Run's frontend appends the real client IP to
-``X-Forwarded-For``, so we take the RIGHTMOST value (the leftmost is
-client-spoofable). Falls back to the socket peer address for non-proxied
-deployments.
+Client IP resolution: by default the key is the socket peer address. Any
+``X-Forwarded-For`` header is ignored, because on a direct connection every
+value in it is chosen by the client. Only when ``trust_proxy`` is enabled
+(the process sits behind a proxy that appends the real client IP, e.g. Cloud
+Run's frontend) do we use the header: all header lines are joined in order and
+the RIGHTMOST value, the one the proxy appended, is the key.
 """
 
 from __future__ import annotations
@@ -31,8 +33,10 @@ class RateLimitMiddleware:
         max_requests: int = 60,
         window_seconds: int = 60,
         max_tracked_ips: int = 10_000,
+        trust_proxy: bool = False,
     ) -> None:
         self.app = app
+        self.trust_proxy = trust_proxy
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self.max_tracked_ips = max_tracked_ips
@@ -61,13 +65,17 @@ class RateLimitMiddleware:
         await self.app(scope, receive, send)
 
     def _client_ip(self, scope) -> str:
-        headers = dict(scope.get("headers") or [])
-        xff = headers.get(b"x-forwarded-for")
-        if xff:
-            # Rightmost value is the real client IP appended by the proxy.
-            return xff.decode("latin-1").split(",")[-1].strip() or "unknown"
         client = scope.get("client")
-        return client[0] if client else "unknown"
+        peer = client[0] if client else "unknown"
+        if not self.trust_proxy:
+            return peer
+        parts: list[str] = []
+        for name, value in scope.get("headers") or []:
+            if name.lower() == b"x-forwarded-for":
+                parts.extend(value.decode("latin-1").split(","))
+        forwarded = [p.strip() for p in parts if p.strip()]
+        # Rightmost value is the real client IP appended by the trusted proxy.
+        return forwarded[-1] if forwarded else peer
 
     def _allow(self, ip: str) -> bool:
         now = time.monotonic()

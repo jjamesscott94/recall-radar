@@ -51,3 +51,8 @@ DATA_REFRESH_SECONDS = int(os.environ.get("RECALL_RADAR_DATA_REFRESH_SECONDS", "
 # gets 429'd before it can rack up Cloud Run compute.
 RATE_LIMIT_REQUESTS = int(os.environ.get("RECALL_RADAR_RATE_LIMIT_REQUESTS", "60"))
 RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get("RECALL_RADAR_RATE_LIMIT_WINDOW", "60"))
+# Key the rate limit on the rightmost X-Forwarded-For address instead of the
+# socket peer. Enable ONLY when a proxy you control (e.g. Cloud Run's frontend)
+# appends the client IP; on a direct connection the header is client-chosen
+# and would let anyone mint a fresh bucket per request.
+TRUST_PROXY = os.environ.get("RECALL_RADAR_TRUST_PROXY", "").strip().lower() in ("1", "true", "yes", "on")
