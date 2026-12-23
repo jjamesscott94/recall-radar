@@ -33,7 +33,10 @@ Defense in depth:
 1. **Rate limiting** — the hosted endpoint enforces a per-IP sliding-window
    cap (`RECALL_RADAR_RATE_LIMIT_REQUESTS` per
    `RECALL_RADAR_RATE_LIMIT_WINDOW` seconds, default 60/min). Floods get
-   `429` before they rack up compute.
+   `429` before they rack up compute. The client IP is the socket peer;
+   `X-Forwarded-For` is ignored unless `RECALL_RADAR_TRUST_PROXY=1`, which
+   should be set only behind a proxy that appends the client IP (Cloud Run
+   does). Then the rightmost address, the one the proxy appended, is used.
 2. **`maxScale=1`** — the Cloud Run service is capped at a single instance,
    bounding worst-case compute.
 3. **Spend guard** — `RECALL_RADAR_MAX_ENRICH` (default 10) caps enrichments
